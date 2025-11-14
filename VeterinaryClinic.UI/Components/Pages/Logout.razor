@@ -1,0 +1,21 @@
+﻿@page "/logout"
+
+@* Bilet Kontrolörünü ve Yönlendiriciyi çağır *@
+@inject Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider AuthStateProvider
+@inject Microsoft.AspNetCore.Components.NavigationManager NavigationManager
+@using VeterinaryClinic.UI.Auth
+
+@code {
+    // Bu sayfaya gelindiği an (OnInitialized) çalışacak kod
+    protected override async Task OnInitializedAsync()
+    {
+        // 1. "Bilet Kontrolörünü" (CustomAuthStateProvider) al
+        var customAuthProvider = (CustomAuthenticationStateProvider)AuthStateProvider;
+
+        // 2. "Token'ı cepten (LocalStorage) sil ve 'Çıkış yaptı' diye haber ver"
+        customAuthProvider.MarkUserAsLoggedOut();
+
+        // 3. Kullanıcıyı anında "Giriş" sayfasına geri fırlat
+        NavigationManager.NavigateTo("/login");
+    }
+}

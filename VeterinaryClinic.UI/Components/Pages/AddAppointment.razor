@@ -1,0 +1,145 @@
+﻿@page "/add-appointment"
+@attribute [Authorize]
+@using Microsoft.AspNetCore.Authorization
+
+@using System.Net.Http.Headers
+@using System.Security.Claims
+@using VeterinaryClinic.Entities
+@inject IHttpClientFactory HttpClientFactory
+@inject Blazored.LocalStorage.ILocalStorageService LocalStorage
+@inject Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider AuthStateProvider
+@inject NavigationManager NavigationManager
+
+<PageTitle>Yeni Randevu Al</PageTitle>
+<h1>Yeni Randevu Al</h1>
+
+@if (myAnimals == null)
+{
+    <p><em>Önce hayvanlarınız yükleniyor...</em></p>
+}
+else
+{
+    <div class="card" style="width: 25rem;">
+        <div class="card-body">
+
+            @if (!string.IsNullOrEmpty(errorMessage))
+            {
+                <div class="alert alert-danger">@errorMessage</div>
+            }
+            @if (!string.IsNullOrEmpty(successMessage))
+            {
+                <div class="alert alert-success">@successMessage</div>
+            }
+
+            <div class="mb-3">
+                <label class="form-label">Hangi Hayvan İçin?</label>
+                @* Hayvan listesini bir dropdown (select) olarak göster *@
+                <select class="form-select" @bind="newAppointment.AnimalId">
+                    <option value="0">-- Lütfen bir hayvan seçin --</option>
+                    @foreach (var animal in myAnimals)
+                    {
+                        <option value="@animal.Id">@animal.Name</option>
+                    }
+                </select>
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Randevu Tarihi ve Saati:</label>
+                <input type="datetime-local" class="form-control" @bind="newAppointment.Date" />
+            </div>
+
+            <div class="mb-3">
+                <label class="form-label">Şikayet / Notlar:</label>
+                <input class="form-control" @bind="newAppointment.Notes" />
+            </div>
+
+            <button class="btn btn-primary" @onclick="HandleAddAppointment">Randevu Oluştur</button>
+
+        </div>
+    </div>
+}
+
+
+@code {
+    // API'den gelen hayvanlarımızı tutmak için
+    private List<Animal> myAnimals;
+
+    // API'ye göndereceğimiz boş bir Randevu modeli
+    private Appointment newAppointment = new Appointment { Date = DateTime.Now };
+
+    private string errorMessage;
+    private string successMessage;
+
+    // Bu metot, sayfa yüklendiğinde otomatik çalışır
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            // --- 1. ÖNCE HAYVANLARI ÇEKMEMİZ LAZIM ---
+            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+            var ownerId = authState.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            var token = await LocalStorage.GetItemAsStringAsync("authToken");
+
+            if (ownerId == null || token == null)
+            {
+                errorMessage = "Giriş bilgileri bulunamadı.";
+                return;
+            }
+
+            var httpClient = HttpClientFactory.CreateClient("Api");
+            httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            // 'Hayvanlarım' sayfasının yaptığının aynısını yapıyoruz
+            myAnimals = await httpClient.GetFromJsonAsync<List<Animal>>($"api/animals/owner/{ownerId}");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Hayvanlar yüklenemedi: {ex.Message}";
+        }
+    }
+
+    // "Randevu Oluştur" butonuna basılınca çalışır
+    private async Task HandleAddAppointment()
+    {
+        try
+        {
+            errorMessage = null;
+            successMessage = null;
+
+            if (newAppointment.AnimalId == 0)
+            {
+                errorMessage = "Lütfen bir hayvan seçin.";
+                return;
+            }
+
+            // Randevuya "Beklemede" (Scheduled) durumunu ata
+            newAppointment.Status = "Scheduled";
+            newAppointment.Notes ??= ""; // Boşsa "" ata
+
+            var token = await LocalStorage.GetItemAsStringAsync("authToken");
+            var httpClient = HttpClientFactory.CreateClient("Api");
+            httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            // API'mızdaki POST /api/appointments kapısını çal!
+            var response = await httpClient.PostAsJsonAsync("api/appointments", newAppointment);
+
+            if (response.IsSuccessStatusCode)
+            {
+                successMessage = "Randevu başarıyla oluşturuldu!";
+                newAppointment = new Appointment { Date = DateTime.Now }; // Formu temizle
+
+                // Kullanıcıyı "Randevularım" sayfasına atalım
+                NavigationManager.NavigateTo("/my-appointments");
+            }
+            else
+            {
+                // "Bu saat dolu" hatası vs.
+                errorMessage = "Randevu oluşturulamadı: " + await response.Content.ReadAsStringAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Hata oluştu: {ex.Message}";
+        }
+    }
+}

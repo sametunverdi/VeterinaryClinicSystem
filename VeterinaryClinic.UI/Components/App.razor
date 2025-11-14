@@ -1,0 +1,32 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
+
+    <link href="css/styles.css" rel="stylesheet" />
+    <script src="https://use.fontawesome.com/releases/v6.3.0/js/all.js" crossorigin="anonymous"></script>
+
+    <link rel="stylesheet" href="VeterinaryClinic.UI.styles.css" />
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <HeadOutlet @rendermode="@(new InteractiveServerRenderMode(prerender: false))" />
+</head>
+
+<body>
+    <Routes @rendermode="@(new InteractiveServerRenderMode(prerender: false))" />
+
+    @* --- DÜZELTME BURADA --- *@
+    @* Bootstrap'in açılır menü (dropdown) gibi özelliklerinin çalışması için
+       bu JS dosyası internetten (CDN) çekiliyor. *@
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    @* Bu da SB Admin'in kendi script'i (menüyü açıp kapatmak için) *@
+    <script src="js/scripts.js"></script>
+    @* --- DÜZELTME SONU --- *@
+
+    <script src="_framework/blazor.web.js"></script>
+</body>
+
+</html>

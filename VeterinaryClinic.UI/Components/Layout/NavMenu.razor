@@ -1,0 +1,63 @@
+﻿@using Microsoft.AspNetCore.Components.Authorization
+
+<nav class="sb-sidenav accordion sb-sidenav-dark" id="sidenavAccordion">
+    <div class="sb-sidenav-menu">
+        <div class="nav">
+
+            <div class="sb-sidenav-menu-heading">Temel</div>
+
+            <NavLink class="nav-link" href="/" Match="NavLinkMatch.All">
+                <div class="sb-nav-link-icon"><i class="fas fa-tachometer-alt"></i></div>
+                Ana Sayfa
+            </NavLink>
+
+            <div class="sb-sidenav-menu-heading">İşlemler</div>
+
+            @* --- SADECE MÜŞTERİ VEYA YÖNETİCİ GÖRSÜN --- *@
+            <AuthorizeView Roles="Customer, Manager">
+                <NavLink class="nav-link" href="/my-pets">
+                    <div class="sb-nav-link-icon"><i class="fas fa-paw"></i></div>
+                    Hayvanlarım
+                </NavLink>
+
+                @* --- YENİ EKLENEN LİNK BU --- *@
+                <NavLink class="nav-link" href="/add-pet">
+                    <div class="sb-nav-link-icon"><i class="fas fa-plus"></i></div>
+                    Hayvan Ekle
+                </NavLink>
+                @* --- EKLEME SONU --- *@
+
+                <NavLink class="nav-link" href="/my-appointments">
+                    <div class="sb-nav-link-icon"><i class="fas fa-calendar-alt"></i></div>
+                    Randevularım
+                </NavLink>
+                <NavLink class="nav-link" href="/add-appointment">
+                    <div class="sb-nav-link-icon"><i class="fas fa-plus-circle"></i></div>
+                    Randevu Al
+                </NavLink>
+            </AuthorizeView>
+
+            @* --- SADECE YÖNETİCİ GÖRSÜN --- *@
+            <AuthorizeView Roles="Manager">
+                <div class="sb-sidenav-menu-heading">Yönetim</div>
+                <NavLink class="nav-link" href="/admin/appointments">
+                    <div class="sb-nav-link-icon"><i class="fas fa-calendar-check"></i></div>
+                    Randevu Yönetimi
+                </NavLink>
+                <NavLink class="nav-link" href="/admin/customers">
+                    <div class="sb-nav-link-icon"><i class="fas fa-users"></i></div>
+                    Müşteri Yönetimi
+                </NavLink>
+            </AuthorizeView>
+
+        </div>
+    </div>
+    <div class="sb-sidenav-footer">
+        <AuthorizeView>
+            <Authorized>
+                <div class="small">Giriş yapıldı:</div>
+                @(context.User.Claims.FirstOrDefault(c => c.Type == "fullName")?.Value)!
+            </Authorized>
+        </AuthorizeView>
+    </div>
+</nav>

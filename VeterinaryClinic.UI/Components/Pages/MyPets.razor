@@ -1,0 +1,107 @@
+﻿@page "/my-pets"
+
+@* --- 1. KAPI KİLİDİ --- *@
+@attribute [Authorize]
+@using Microsoft.AspNetCore.Authorization  @* <-- EKSİK OLAN BUYDU *@
+
+@* --- 2. GEREKLİ ALETLER --- *@
+@using System.Net.Http.Headers
+@using System.Security.Claims
+@using VeterinaryClinic.Entities
+@inject IHttpClientFactory HttpClientFactory
+@inject Blazored.LocalStorage.ILocalStorageService LocalStorage
+@inject Microsoft.AspNetCore.Components.Authorization.AuthenticationStateProvider AuthStateProvider
+
+<PageTitle>Hayvanlarım</PageTitle>
+<h1>Hayvanlarım</h1>
+
+@* --- 3. İÇERİK --- *@
+@if (animals == null)
+{
+    <p><em>Hayvanlarınız yükleniyor...</em></p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Adı</th>
+                <th>Türü (Species)</th>
+                <th>Cinsi (Breed)</th>
+                <th>Yaşı</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var animal in animals)
+            {
+                <tr>
+                    <td>@animal.Name</td>
+                    <td>@animal.Species</td>
+                    <td>@animal.Breed</td>
+                    <td>@animal.Age</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    // --- 4. SAYFANIN BEYNİ (C#) --- *@
+
+    // API'den gelen hayvanları tutacağımız liste
+    private List<Animal> animals;
+    private string errorMessage;
+
+    // Bu metot, sayfa yüklendiğinde otomatik çalışır
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            // 1. "Bilet kontrolörünü" (Göz) çağır ve "Kullanıcı kim?" diye sor
+            var authState = await AuthStateProvider.GetAuthenticationStateAsync();
+            var user = authState.User;
+
+            // 2. O biletin (Token) içinden kullanıcının 'ID'sini (OwnerId) al
+            var ownerId = user.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (ownerId == null)
+            {
+                errorMessage = "Kullanıcı ID'si bulunamadı!";
+                return;
+            }
+
+            // 3. "Cebimizden" (LocalStorage) o biletin (Token) kendisini al
+            var token = await LocalStorage.GetItemAsStringAsync("authToken");
+
+            if (token == null)
+            {
+                errorMessage = "Giriş bileti bulunamadı!";
+                return;
+            }
+
+            // 4. "İnternet telefonunu" (Api) al
+            var httpClient = HttpClientFactory.CreateClient("Api");
+
+            // 5. O telefonun "Authorization" (Yetki) kısmına bileti (Token) ekle
+            httpClient.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue("Bearer", token);
+
+            // 6. API'mızı ara! "api/animals/owner/5" (5 senin ID'n)
+            animals = await httpClient.GetFromJsonAsync<List<Animal>>($"api/animals/owner/{ownerId}");
+        }
+        catch (Exception ex)
+        {
+            // 7. Eğer API'den 401 (Yetkisiz) hatası gelirse (Token'ın süresi dolmuşsa)
+            //    kullanıcıyı login sayfasına at
+            if (ex.Message.Contains("401"))
+            {
+                // Bu kod burada çalışmaz, NavigationManager'ı inject etmeliyiz
+                errorMessage = "Oturumunuzun süresi dolmuş. Lütfen tekrar giriş yapın.";
+            }
+            else
+            {
+                errorMessage = $"Hata oluştu: {ex.Message}";
+            }
+        }
+    }
+}

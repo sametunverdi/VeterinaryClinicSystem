@@ -1,0 +1,74 @@
+﻿@page "/admin/customers"
+
+@* --- 1. KAPI KİLİDİ --- *@
+@* Bu sayfaya SADECE "Manager" rolü olanlar girebilir *@
+@attribute [Authorize(Roles = "Manager")]
+@using Microsoft.AspNetCore.Authorization
+
+@* --- 2. GEREKLİ ALETLER --- *@
+@using System.Net.Http.Headers
+@using VeterinaryClinic.Entities
+@inject IHttpClientFactory HttpClientFactory
+@inject Blazored.LocalStorage.ILocalStorageService LocalStorage
+
+<PageTitle>Tüm Müşteriler (Yönetim)</PageTitle>
+<h1>Tüm Müşteriler (Yönetim)</h1>
+
+@if (customers == null)
+{
+    <p><em>Müşteriler yükleniyor...</em></p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Adı Soyadı</th>
+                <th>E-posta</th>
+                <th>Kullanıcı ID</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var user in customers)
+            {
+                <tr>
+                    <td>@user.FullName</td>
+                    <td>@user.Email</td>
+                    <td>@user.Id</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<User> customers;
+    private string errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            // 1. Token'ı "cep"ten al
+            var token = await LocalStorage.GetItemAsStringAsync("authToken");
+            if (token == null)
+            {
+                errorMessage = "Giriş bileti bulunamadı!";
+                return;
+            }
+
+            // 2. "Telefonu" (HttpClient) al ve bileti (Token) ekle
+            var httpClient = HttpClientFactory.CreateClient("Api");
+            httpClient.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue("Bearer", token);
+
+            // 3. API'yi ara! (YENİ KAPIYI KULLAN)
+            // 'api/users/customers' adresini arıyoruz
+            customers = await httpClient.GetFromJsonAsync<List<User>>("api/users/customers");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Hata oluştu: {ex.Message}";
+        }
+    }
+}

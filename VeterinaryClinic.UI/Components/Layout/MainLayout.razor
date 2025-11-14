@@ -1,0 +1,62 @@
+﻿@inherits LayoutComponentBase
+@using Microsoft.AspNetCore.Components.Authorization
+
+<div class="sb-nav-fixed">
+
+    @* --- 1. ÜST NAVBAR (SB Admin'den) --- *@
+    <nav class="sb-topnav navbar navbar-expand navbar-dark bg-dark">
+        <a class="navbar-brand ps-3" href="/">Veteriner Paneli</a>
+
+        @* Bu, menüyü (sidebar) açıp kapatan düğme *@
+        <button class="btn btn-link btn-sm order-1 order-lg-0 me-4 me-lg-0" id="sidebarToggle" href="#!"><i class="fas fa-bars"></i></button>
+
+        @* Üst barın kalanını boş bırak *@
+        <form class="d-none d-md-inline-block form-inline ms-auto me-0 me-md-3 my-2 my-md-0">
+        </form>
+
+        @* --- 2. "HOŞ GELDİN" KISMIMIZ --- *@
+        <ul class="navbar-nav ms-auto ms-md-0 me-3 me-lg-4">
+            <AuthorizeView>
+                <Authorized>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" id="navbarDropdown" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="fas fa-user fa-fw"></i>
+                            @(context.User.Claims.FirstOrDefault(c => c.Type == "fullName")?.Value)!
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="navbarDropdown">
+                            <li><a class="dropdown-item" href="/logout">Çıkış Yap</a></li>
+                        </ul>
+                    </li>
+                </Authorized>
+                <NotAuthorized>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/login">Giriş Yap</a>
+                    </li>
+                </NotAuthorized>
+            </AuthorizeView>
+        </ul>
+    </nav>
+
+    @* --- 3. ANA GÖVDE VE SOL MENÜ --- *@
+    <div id="layoutSidenav">
+        <div id="layoutSidenav_nav">
+            @* Buraya o çirkin mavi menü yerine
+                SB Admin'in menüsünü koyacağız *@
+            <NavMenu />
+        </div>
+        <div id="layoutSidenav_content">
+            <main>
+                @* Burası, sayfaların (Login.razor, Home.razor vs) 
+                    gösterileceği yer *@
+                @Body
+            </main>
+            <footer class="py-4 bg-light mt-auto">
+                <div class="container-fluid px-4">
+                    <div class="d-flex align-items-center justify-content-between small">
+                        <div class="text-muted">Copyright &copy; Senin Siten 2025</div>
+                    </div>
+                </div>
+            </footer>
+        </div>
+    </div>
+</div>
