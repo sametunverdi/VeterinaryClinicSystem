@@ -1,9 +1,11 @@
-﻿using VeterinaryClinic.Entities;
-using System.Threading.Tasks;
+﻿using System.Threading.Tasks;
+
 namespace VeterinaryClinic.Business
 {
     public interface IWeatherService
     {
-        Task<WeatherInfo> GetWeatherByCityAsync(string city);
+        // Git bana bu şehrin hava durumunu getir
+        // Cevap olarak o ana 'WeatherApiResponse' modelini döndür
+        Task<WeatherApiResponse> GetWeatherByCityAsync(string city);
     }
 }

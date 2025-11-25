@@ -52,17 +52,26 @@ builder.Services.AddScoped<ITreatmentService, TreatmentService>();
 builder.Services.AddScoped<IPaymentService, PaymentService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<RoleManager<IdentityRole<int>>>();
-
-// --- YENÝ EKLENEN SATIR BU ---
 builder.Services.AddScoped<IUserService, UserService>();
-// --- EKLEME SONU ---
 
+
+builder.Services.AddScoped<IWeatherService, WeatherService>();
+builder.Services.AddScoped<IReportService, ReportService>();
+// --- EKLEME SONU ---
 
 // --- 5. AddControllers (Sonsuz Döngü Düzeltmesi) ---
 builder.Services.AddControllers().AddJsonOptions(options =>
 {
     options.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
 });
+
+// --- 6. HAVA DURUMU ÝÇÝN ÖZEL HTTPCLIENT ---
+// WeatherService'in o 'BaseUrl' (ana adres) ile çalýþmasýný saðlýyoruz
+builder.Services.AddHttpClient<IWeatherService, WeatherService>(client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["WeatherSettings:BaseUrl"]);
+});
+// --- EKLEME SONU ---
 
 // ... (Swagger vb.)
 builder.Services.AddEndpointsApiExplorer();

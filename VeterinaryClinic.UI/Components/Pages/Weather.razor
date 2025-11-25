@@ -1,63 +1,85 @@
 ﻿@page "/weather"
+@attribute [Authorize]
+@using Microsoft.AspNetCore.Authorization
 
-<PageTitle>Weather</PageTitle>
+@using System.Net.Http.Headers
+@using System.Linq @* .Any() metodu için bu eklendi *@
+@using VeterinaryClinic.Business
+@inject IHttpClientFactory HttpClientFactory
+@inject Blazored.LocalStorage.ILocalStorageService LocalStorage
 
-<h1>Weather</h1>
+<PageTitle>Hava Durumu</PageTitle>
+<h1>Hava Durumu</h1>
 
-<p>This component demonstrates showing data.</p>
+<div class="card" style="width: 25rem;">
+    <div class="card-body">
+        <div class="mb-3">
+            <label class="form-label">Şehir Adı:</label>
+            <input class="form-control" @bind="city" placeholder="örn: Istanbul" />
+        </div>
+        <button class="btn btn-primary" @onclick="HandleGetWeather">Hava Durumunu Getir</button>
+    </div>
+</div>
 
-@if (forecasts == null)
+@* --- Sonuç Kartı --- *@
+@if (errorMessage != null)
 {
-    <p><em>Loading...</em></p>
+    <div class="alert alert-danger mt-3">@errorMessage</div>
 }
-else
+
+@if (weatherData != null)
 {
-    <table class="table">
-        <thead>
-            <tr>
-                <th>Date</th>
-                <th>Temp. (C)</th>
-                <th>Temp. (F)</th>
-                <th>Summary</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var forecast in forecasts)
+    <div class="card mt-4" style="width: 25rem;">
+        <div class="card-header fs-4">
+            @weatherData.CityName
+        </div>
+        <div class="card-body text-center">
+
+            @* --- DÜZELTME BURADA --- *@
+            @* 1. Önce 'Weather' listesinin (boş olmadığını) kontrol et *@
+            @if (weatherData.Weather != null && weatherData.Weather.Any())
             {
-                <tr>
-                    <td>@forecast.Date.ToShortDateString()</td>
-                    <td>@forecast.TemperatureC</td>
-                    <td>@forecast.TemperatureF</td>
-                    <td>@forecast.Summary</td>
-                </tr>
+                @* 2. 'src' adresini Razor'un kafasını karıştırmayacak şekilde, 
+                   tamamen C# string'i olarak oluştur *@
+                var iconUrl = $"http://openweathermap.org/img/wn/{weatherData.Weather[0].Icon}@2x.png";
+                <img src="@iconUrl" />
+                <p class="card-text fs-5 text-capitalize">@weatherData.Weather[0].Description</p>
             }
-        </tbody>
-    </table>
+            @* --- DÜZELTME SONU --- *@
+
+            <h5 class="card-title fs-1">@weatherData.Main.Temperature °C</h5>
+        </div>
+    </div>
 }
 
 @code {
-    private WeatherForecast[]? forecasts;
+    private string city = "Istanbul";
+    private WeatherApiResponse weatherData;
+    private string errorMessage;
 
-    protected override async Task OnInitializedAsync()
+    private async Task HandleGetWeather()
     {
-        // Simulate asynchronous loading to demonstrate a loading indicator
-        await Task.Delay(500);
-
-        var startDate = DateOnly.FromDateTime(DateTime.Now);
-        var summaries = new[] { "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching" };
-        forecasts = Enumerable.Range(1, 5).Select(index => new WeatherForecast
+        try
         {
-            Date = startDate.AddDays(index),
-            TemperatureC = Random.Shared.Next(-20, 55),
-            Summary = summaries[Random.Shared.Next(summaries.Length)]
-        }).ToArray();
-    }
+            errorMessage = null;
+            weatherData = null;
 
-    private class WeatherForecast
-    {
-        public DateOnly Date { get; set; }
-        public int TemperatureC { get; set; }
-        public string? Summary { get; set; }
-        public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
+            var token = await LocalStorage.GetItemAsStringAsync("authToken");
+            if (token == null)
+            {
+                errorMessage = "Giriş bileti bulunamadı!";
+                return;
+            }
+
+            var httpClient = HttpClientFactory.CreateClient("Api");
+            httpClient.DefaultRequestHeaders.Authorization =
+                new AuthenticationHeaderValue("Bearer", token);
+
+            weatherData = await httpClient.GetFromJsonAsync<WeatherApiResponse>($"api/weather/{city}");
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Hata oluştu: {ex.Message}";
+        }
     }
 }

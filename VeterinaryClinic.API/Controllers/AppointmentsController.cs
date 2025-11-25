@@ -1,8 +1,8 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using VeterinaryClinic.Business;
 using VeterinaryClinic.Entities;
-using Microsoft.AspNetCore.Authorization; // [Authorize] için bu satırı ekledim
-using System; // Exception için bu satırı ekledim
+using Microsoft.AspNetCore.Authorization;
+using System;
 
 namespace VeterinaryClinic.API.Controllers
 {
@@ -11,12 +11,19 @@ namespace VeterinaryClinic.API.Controllers
     public class AppointmentsController : ControllerBase
     {
         private readonly IAppointmentService _appointmentService;
+        private readonly IReportService _reportService; // <-- YENİ EKLENDİ
 
-        public AppointmentsController(IAppointmentService appointmentService)
+        // Constructor'a ReportService'i de ekledik
+        public AppointmentsController(IAppointmentService appointmentService, IReportService reportService)
         {
             _appointmentService = appointmentService;
+            _reportService = reportService;
         }
 
+        // ... (Diğer metotlar aynen kalıyor: GetAppointmentsByAnimal, Create, Update vb...)
+        // Yer kaplamasın diye onları buraya tekrar yazmıyorum ama senin dosyanın içinde durmalılar.
+        // Sadece YENİ ekleyeceğimiz metodu ve Constructor değişikliğini yapman yeterli.
+        // KARIŞIKLIK OLMASIN DİYE TAMAMINI AŞAĞIYA YAZIYORUM:
 
         [HttpGet("animal/{animalId}")]
         public IActionResult GetAppointmentsByAnimal(int animalId)
@@ -25,7 +32,6 @@ namespace VeterinaryClinic.API.Controllers
             return Ok(appointments);
         }
 
-
         [HttpGet("owner/{ownerId}")]
         public IActionResult GetAppointmentsByOwner(int ownerId)
         {
@@ -33,16 +39,12 @@ namespace VeterinaryClinic.API.Controllers
             return Ok(appointments);
         }
 
-
         [HttpGet("{id}")]
         public IActionResult GetAppointment(int id)
         {
             var appointment = _appointmentService.GetAppointmentById(id);
-            if (appointment == null)
-            {
-                return NotFound(); // 404
-            }
-            return Ok(appointment); // 200
+            if (appointment == null) return NotFound();
+            return Ok(appointment);
         }
 
         [HttpPost]
@@ -62,25 +64,38 @@ namespace VeterinaryClinic.API.Controllers
         [HttpPut("{id}")]
         public IActionResult UpdateAppointment(int id, Appointment appointment)
         {
-            if (id != appointment.Id)
-            {
-                return BadRequest("ID uyuşmazlığı");
-            }
-
+            if (id != appointment.Id) return BadRequest("ID uyuşmazlığı");
             _appointmentService.UpdateAppointment(appointment);
-            return NoContent(); // 204
+            return NoContent();
         }
 
-        // --- YENİ EKLENEN KAPIMIZ BURADA ---
-        // GET: api/appointments/all
-        // Bu, 'Manager' (Yönetici) rolü için tüm randevuları getirecek
-        // [Authorize(Roles = "Manager")] // Şimdilik kapalı, testten sonra açacağız
         [HttpGet("all")]
         public IActionResult GetAll()
         {
             var appointments = _appointmentService.GetAllAppointments();
             return Ok(appointments);
         }
-        // --- EKLEME SONU ---
+
+        // --- YENİ RAPOR KAPISI ---
+        // GET: api/appointments/report
+        [HttpGet("report")]
+        public IActionResult GetPdfReport()
+        {
+            // 1. Tüm randevuları çek
+            var appointments = _appointmentService.GetAllAppointments(); // (Şimdilik hepsini alıyoruz)
+
+            // 2. PDF oluştur
+            var pdfBytes = _reportService.GenerateAppointmentsPdf(appointments.ToList());
+
+            // 3. Dosya olarak geri döndür
+            return File(pdfBytes, "application/pdf", "randevu_raporu.pdf");
+        }
+        [HttpGet("dashboard")]
+        public async Task<IActionResult> GetDashboardStats()
+        {
+            // Servisten istatistikleri iste ve UI'a gönder
+            var stats = await _reportService.GetDashboardStatsAsync();
+            return Ok(stats);
+        }
     }
 }

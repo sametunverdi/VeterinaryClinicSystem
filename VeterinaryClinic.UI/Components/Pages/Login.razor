@@ -1,99 +1,88 @@
 ﻿@page "/login"
+@using System.Net.Http.Json
+@using Microsoft.AspNetCore.Components.Authorization
+@using Blazored.LocalStorage
+@using VeterinaryClinic.UI.Auth
+@using VeterinaryClinic.Business
 
-@using System.Net.Http.Json            @* API'ye JSON göndermek/almak için *@
-@using Microsoft.AspNetCore.Components.Authorization @* AuthenticationStateProvider için *@
-@using Blazored.LocalStorage           @* ILocalStorageService (Cep) için *@
-@using VeterinaryClinic.UI.Auth        @* CustomAuthenticationStateProvider (Göz) için *@
-@using VeterinaryClinic.Business       @* LoginDto (API'nin beklediği model) için *@
-
-@* --- Servisleri Enjekte Et --- *@
 @inject IHttpClientFactory HttpClientFactory
 @inject NavigationManager NavigationManager
 @inject AuthenticationStateProvider AuthStateProvider
 @inject ILocalStorageService LocalStorage
 
-<h3>Giriş Yap</h3>
+@* Demin oluşturduğumuz boş şablonu kullan diyoruz *@
+@layout VeterinaryClinic.UI.Components.Layout.EmptyLayout
 
-<div class="card" style="width: 25rem;">
-    <div class="card-body">
+<div class="container">
+    <div class="row justify-content-center">
+        <div class="col-lg-5">
+            <div class="card shadow-lg border-0 rounded-lg mt-5">
+                <div class="card-header">
+                    <h3 class="text-center font-weight-light my-4">Giriş Yap</h3>
+                </div>
+                <div class="card-body">
 
-        @* Hata mesajı gösterilecek yer *@
-        @if (!string.IsNullOrEmpty(errorMessage))
-        {
-            <div class="alert alert-danger">@errorMessage</div>
-        }
+                    @if (!string.IsNullOrEmpty(errorMessage))
+                    {
+                        <div class="alert alert-danger text-center">@errorMessage</div>
+                    }
 
-        <div class="mb-3">
-            <label for="email" class="form-label">E-posta Adresi</label>
-            @* '@bind' ile C#'taki 'loginModel.Email' değişkenine bağladık *@
-            <input type="email" class="form-control" @bind="loginModel.Email" />
+                    <form>
+                        <div class="form-floating mb-3">
+                            <input class="form-control" id="inputEmail" type="email"
+                                   placeholder="name@example.com" @bind="loginModel.Email" />
+                            <label for="inputEmail">E-posta Adresi</label>
+                        </div>
+                        <div class="form-floating mb-3">
+                            <input class="form-control" id="inputPassword" type="password"
+                                   placeholder="Password" @bind="loginModel.Password" />
+                            <label for="inputPassword">Şifre</label>
+                        </div>
+
+                        <div class="d-flex align-items-center justify-content-between mt-4 mb-0">
+                            <a class="small" href="#">Şifremi Unuttum?</a>
+                            <button type="button" class="btn btn-primary" @onclick="HandleLogin">Giriş Yap</button>
+                        </div>
+                    </form>
+                </div>
+                <div class="card-footer text-center py-3">
+                    <div class="small"><a href="#">Hesabınız yok mu? Kayıt Olun!</a></div>
+                </div>
+            </div>
         </div>
-
-        <div class="mb-3">
-            <label for="password" class="form-label">Şifre</label>
-            @* '@bind' ile C#'taki 'loginModel.Password' değişkenine bağladık *@
-            <input type="password" class="form-control" @bind="loginModel.Password" />
-        </div>
-
-        @* '@onclick' ile butona basılınca 'HandleLogin' metodunu çalıştır dedik *@
-        <button class="btn btn-primary" @onclick="HandleLogin">Giriş Yap</button>
-
     </div>
 </div>
 
 @code {
-    // API'ye göndereceğimiz modeli (DTO) tuttuk
     private LoginDto loginModel = new LoginDto();
-
-    // Hata mesajı için bir değişken
     private string errorMessage;
 
-    // API'den token gelince onu yakalamak için küçük bir sınıf
-    private class LoginResponseModel
-    {
-        public string Token { get; set; }
-    }
+    private class LoginResponseModel { public string Token { get; set; } }
 
-    // Butona basılınca çalışacak ana metot
     private async Task HandleLogin()
     {
         try
         {
-            errorMessage = null; // Hata mesajını temizle
-
-            // 1. "Api" adını verdiğimiz o "internet telefonunu" (HttpClient) al
+            errorMessage = null;
             var httpClient = HttpClientFactory.CreateClient("Api");
-
-            // 2. API'mızdaki 'api/auth/login' adresine 'loginModel'i JSON olarak Post et
             var response = await httpClient.PostAsJsonAsync("api/auth/login", loginModel);
 
             if (response.IsSuccessStatusCode)
             {
-                // 3. Başarılıysa (HTTP 200), API'nin döndürdüğü 'new { token = "..." }' nesnesini oku
                 var result = await response.Content.ReadFromJsonAsync<LoginResponseModel>();
                 var token = result.Token;
-
-                // 4. "Bilet Kontrolörünü" (CustomAuthStateProvider) çağır
-                // Önce onu kendi tipine dönüştürmemiz lazım:
                 var customAuthProvider = (CustomAuthenticationStateProvider)AuthStateProvider;
-
-                // 5. Ona token'ı ver ve "Kullanıcıyı giriş yaptı olarak işaretle!" de.
-                // Bu metot token'ı "cep"e (LocalStorage) de kaydedecek.
                 customAuthProvider.MarkUserAsAuthenticated(token);
-
-                // 6. Kullanıcıyı ana sayfaya yönlendir
                 NavigationManager.NavigateTo("/");
             }
             else
             {
-                // 7. Başarısızsa (HTTP 401 - Yetkisiz), API'den gelen hata mesajını oku
-                errorMessage = await response.Content.ReadAsStringAsync();
+                errorMessage = "Giriş başarısız: E-posta veya şifre hatalı.";
             }
         }
         catch (Exception ex)
         {
-            // 8. API'ye hiç ulaşılamazsa (sunucu kapalıysa vs.)
-            errorMessage = "Sunucuya bağlanılamadı: " + ex.Message;
+            errorMessage = "Sunucuya bağlanılamadı.";
         }
     }
 }

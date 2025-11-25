@@ -1,4 +1,5 @@
 using Blazored.LocalStorage;
+using Microsoft.AspNetCore.Authentication.Cookies; // <-- BU GEREKLÝ
 using Microsoft.AspNetCore.Components.Authorization;
 using VeterinaryClinic.UI.Auth;
 using VeterinaryClinic.UI.Components;
@@ -7,36 +8,37 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
-    .AddInteractiveServerComponents(); // Bu satýr sende vardý, doðru.
+    .AddInteractiveServerComponents();
 
-// --- BU BLOÐU EKLE ---
-// UI projesine bir "internet telefonu" (HttpClient) ekliyoruz
-// ve adýný "Api" koyuyoruz.
+// 1. Internet Telefonu (API Baðlantýsý)
 builder.Services.AddHttpClient("Api", client =>
 {
-    // Hýzlý arama listesine API'mýzýn ana adresini kaydediyoruz.
-    // (Senin not aldýðýn adres)
+    // API Adresi
     client.BaseAddress = new Uri("https://localhost:7172");
 });
-// --- EKLEME SONU ---
-// --- BU BLOÐU EKLE ---
 
-// 1. "Cep" paketini (Blazored.LocalStorage) servislere ekle.
+// 2. Cep (LocalStorage)
 builder.Services.AddBlazoredLocalStorage();
 
-// 2. Blazor'un temel güvenlik/yetkilendirme servislerini ekle.
-// Bu, [AuthorizeView] gibi bileþenlerin çalýþmasýný saðlar.
+// 3. Temel Yetkilendirme Servisleri
 builder.Services.AddAuthorizationCore();
-// --- BU ÝKÝ SATIRI EKLE ---
 
-// 1. Blazor'a "Senin 'Kullanýcý kim?' soruna kim cevap verecek?" sorusunu ayarlýyoruz.
-// "Artýk AuthenticationStateProvider olarak bizim CustomAuthenticationStateProvider'ýmýzý kullan."
+// --- DÜZELTME BURADA ---
+// Varsayýlan olarak Çerez (Cookie) tabanlý kimlik doðrulama kullan.
+// Bu, [Authorize] etiketi gördüðünde ne yapacaðýný sisteme öðretir.
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.LoginPath = "/login"; // Giriþ yapmamýþsa buraya at
+        options.LogoutPath = "/logout";
+    });
+// --- DÜZELTME SONU ---
+
+// 4. Özel Bilet Kontrolörü (Custom Auth State Provider)
 builder.Services.AddScoped<AuthenticationStateProvider, CustomAuthenticationStateProvider>();
 
-// 2. Bu, UI projesinin tamamýnda kimlik doðrulama hizmetlerini kullanabilmemizi saðlar.
+// 5. Yetkilendirme durumunu tüm bileþenlere yay
 builder.Services.AddCascadingAuthenticationState();
-
-
 
 var app = builder.Build();
 
@@ -44,7 +46,6 @@ var app = builder.Build();
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
 
@@ -52,6 +53,11 @@ app.UseHttpsRedirection();
 
 app.UseStaticFiles();
 app.UseAntiforgery();
+
+// --- ÖNEMLÝ: Authentication ve Authorization Middleware'leri eklenmeli ---
+app.UseAuthentication();
+app.UseAuthorization();
+// -----------------------------------------------------------------------
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
